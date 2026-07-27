@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SOSRIM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: sans-serif; -webkit-tap-highlight-color: transparent; background: #f8fafc; }
+        .tab-active { color: #2563eb; border-bottom: 3px solid #2563eb; }
+        .machine-card { transition: all 0.2s ease; }
+        .pulse-red { animation: pulse-red 2s infinite; }
+        @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+    </style>
+</head>
+<body class="pb-20">
+    <div id="app"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue, set, push } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // CONFIGURAÇÃO DO FIREBASE (SOSRIM-592AB)
+        const firebaseConfig = {
+            authDomain: "sosrim-592ab.firebaseapp.com",
+            databaseURL: "https://sosrim-592ab-default-rtdb.firebaseio.com",
+            projectId: "sosrim-592ab",
+            storageBucket: "sosrim-592ab.appspot.com"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        const state = {
+            user: localStorage.getItem('user') || null,
+            tab: 1,
+            machines: Array.from({length: 18}, (_, i) => ({ id: i + 1, status: 'verde', hospital: 'Base', time: '--:--' })),
+            hospitals: [
+                "Erasto Gaertner", "Erastinho", "Marcelino Champagnat", "Nações", "Oswaldo Cruz", 
+                "Fraturas XV", "Pilar", "Graças", "Nossa Saúde", "INC Campo Comprido", 
+                "Maternidade Trabalhador", "Marillac", "Papa Francisco", "Yoshimi", "Alberto"
+            ]
+        };
+
+        function render() {
+            const root = document.getElementById('app');
+            if (!state.user) {
+                root.innerHTML = `
+                    <div class="h-screen flex flex-col items-center justify-center p-6 bg-blue-50">
+                        <div class="text-6xl mb-4">🚑</div>
+                        <h1 class="text-3xl font-bold text-blue-900 mb-8">SOSRIM</h1>
+                        <div class="w-full space-y-4">
+                            ${['Sergio', 'Aderildo', 'Jairo'].map(name => `
+                                <button onclick="login('${name}')" class="w-full bg-white p-5 rounded-2xl shadow-sm text-left font-semibold text-lg flex justify-between items-center border border-blue-100">
+                                    ${name} <i data-lucide="chevron-right" class="text-blue-300"></i>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>`;
+            } else {
+                root.innerHTML = `
+                    <header class="bg-white p-4 shadow-sm sticky top-0 z-10 flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <span class="text-2xl">🚑</span>
+                            <h1 class="font-bold text-blue-900 text-xl">SOSRIM</h1>
+                        </div>
+                        <span class="text-sm bg-blue-50 text-blue-600 px-3 py-1 rounded-full font-medium">${state.user}</span>
+                    </header>
+                    <main class="p-4">${renderTab()}</main>
+                    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex justify-around p-2 pb-5 shadow-2xl">
+                        <button onclick="setTab(1)" class="p-3 ${state.tab === 1 ? 'text-blue-600' : 'text-gray-400'}"><i data-lucide="monitor"></i></button>
+                        <button onclick="setTab(2)" class="p-3 ${state.tab === 2 ? 'text-blue-600' : 'text-gray-400'}"><i data-lucide="map"></i></button>
+                        <button onclick="setTab(3)" class="p-3 ${state.tab === 3 ? 'text-blue-600' : 'text-gray-400'}"><i data-lucide="hospital"></i></button>
+                        <button onclick="setTab(4)" class="p-3 ${state.tab === 4 ? 'text-blue-600' : 'text-gray-400'}"><i data-lucide="settings"></i></button>
+                        <button onclick="setTab(5)" class="p-3 ${state.tab === 5 ? 'text-blue-600' : 'text-gray-400'}"><i data-lucide="history"></i></button>
+                    </nav>`;
+            }
+            lucide.createIcons();
+        }
+
+        function renderTab() {
+            if (state.tab === 1) {
+                const colors = { verde: 'bg-green-500', amarelo: 'bg-yellow-400', vermelho: 'bg-red-500 pulse-red', azul: 'bg-blue-500', roxo: 'bg-purple-500' };
+                return `
+                    <div class="grid grid-cols-3 gap-3">
+                        ${state.machines.map(m => `
+                            <div class="machine-card bg-white p-3 rounded-xl shadow-sm border border-gray-100 relative">
+                                <div class="text-xs font-bold text-gray-400">#${String(m.id).padStart(2, '0')}</div>
+                                <div class="text-[10px] font-bold truncate">${m.hospital}</div>
+                                <div class="text-[9px] text-gray-400">${m.time}</div>
+                                <div class="absolute right-2 top-2 w-3 h-3 rounded-full ${colors[m.status]}"></div>
+                            </div>`).join('')}
+                    </div>
+                    <button class="w-full mt-6 bg-blue-600 text-white p-4 rounded-xl font-bold shadow-lg shadow-blue-200">Salvar Alterações</button>`;
+            }
+            return `<div class="text-center p-10 text-gray-400 italic">Em desenvolvimento...</div>`;
+        }
+
+        window.login = (name) => { state.user = name; localStorage.setItem('user', name); render(); };
+        window.setTab = (id) => { state.tab = id; render(); };
+        render();
+    </script>
+</body>
+</html>
